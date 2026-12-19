@@ -140,14 +140,15 @@ Backoff -> backoff delay -> Jitter -> next applied delay -> delay()/sleep() -> n
 
 ### Backoff strategies
 
-| Strategy              | Delays when configured with 1 second  |
-|-----------------------|---------------------------------------|
-| `NoBackoff`           | `0, 0, 0, 0, ...`                     |
-| `ConstantBackoff`     | `1, 1, 1, 1, ...`                     |
-| `LinearBackoff`       | `1, 2, 3, 4, ...`                     |
-| `FibonacciBackoff`    | `1, 1, 2, 3, 5, ...`                  |
-| `ExponentialBackoff`  | `1, 2, 4, 8, 16, ...`                 |
-| `DecorrelatedBackoff` | Random; depends on the previous delay |
+| Strategy              | Delays when configured with 1 second     |
+|-----------------------|------------------------------------------|
+| `NoBackoff`           | `0, 0, 0, 0, ...`                        |
+| `ConstantBackoff`     | `1, 1, 1, 1, ...`                        |
+| `LinearBackoff`       | `1, 2, 3, 4, ...`                        |
+| `FibonacciBackoff`    | `1, 1, 2, 3, 5, ...`                     |
+| `ExponentialBackoff`  | `1, 2, 4, 8, 16, ...`                    |
+| `DecorrelatedBackoff` | Random; depends on the previous delay    |
+| `SequencedBackoff`    | Uses an explicit list of delays in order |
 
 Growing strategies require a finite `maxDelay`:
 
@@ -162,6 +163,25 @@ val backoff = ExponentialBackoff(
 The first attempt starts immediately. `firstDelay` is the delay before the first retry, which is attempt 2.
 `maxDelay` limits the delay produced by the backoff strategy. Jitter is applied afterward, so a strategy such as
 `AdditiveJitter` can make `nextAppliedDelay` greater than `maxDelay`.
+
+Use `SequencedBackoff` when you have an explicit retry schedule. The first attempt starts immediately, and the first
+configured delay is used before the first retry.
+
+```kotlin
+retry(
+    maxAttempts = 6,
+    backoff = SequencedBackoff(
+        delays = listOf(100.milliseconds, 500.milliseconds, 1.seconds),
+    ),
+) {
+    loadData()
+}
+```
+
+- Use `SequencedBackoff.Mode.REPEAT_LAST` (default) to repeat the last element.
+- Use `SequencedBackoff.Mode.CYCLE` to restart the sequence after its last element.
+
+The list must contain at least one delay. All delays must be finite and non-negative.
 
 `DecorrelatedBackoff` already adds randomness, so it is normally used without extra jitter:
 
